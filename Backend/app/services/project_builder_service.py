@@ -4,8 +4,14 @@ import re
 from typing import Dict, Any
 from app.config import settings
 from app.schemas.ai_schema import ProjectResponse, FileModel
+from app.services.mock_ai_service import mock_build_project, mock_regenerate_file
 
 GITHUB_API_URL = "https://models.inference.ai.azure.com/chat/completions"
+
+def is_mock_mode() -> bool:
+    """Check if we should use mock mode (no valid API key)"""
+    token = settings.GITHUB_TOKEN
+    return not token or token == "your_github_token_here" or token.startswith("your_")
 
 def extract_json_from_response(text: str) -> Dict[Any, Any]:
     """Extract JSON from AI response, handling markdown code blocks"""
@@ -36,6 +42,11 @@ async def build_project_with_ai(prompt: str, language: str, project_type: str) -
     Returns:
         ProjectResponse with structured project data
     """
+    
+    # Use mock service if no valid API key
+    if is_mock_mode():
+        print("⚠️  Using mock AI service (GITHUB_TOKEN not configured)")
+        return await mock_build_project(prompt, language, project_type)
     
     system_prompt = """You are an expert software architect and code generator.
 You MUST return ONLY valid JSON matching this exact schema. Do not include any explanations, markdown, or text outside the JSON.
@@ -131,6 +142,11 @@ async def regenerate_file_with_ai(file_path: str, context: str, instruction: str
     Returns:
         Dict with file_path, content, and language
     """
+    
+    # Use mock service if no valid API key
+    if is_mock_mode():
+        print("⚠️  Using mock AI service (GITHUB_TOKEN not configured)")
+        return await mock_regenerate_file(file_path, context, instruction)
     
     system_prompt = """You are an expert programmer. Generate ONLY the file content requested.
 Return ONLY valid JSON in this format:

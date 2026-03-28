@@ -1,9 +1,15 @@
 import httpx
 from app.config import settings
+from app.services.mock_ai_service import mock_generate_ai_response
 import re
 
 # GitHub Models API endpoint
 GITHUB_API_URL = "https://models.inference.ai.azure.com/chat/completions"
+
+def is_mock_mode() -> bool:
+    """Check if we should use mock mode (no valid API key)"""
+    token = settings.GITHUB_TOKEN
+    return not token or token == "your_github_token_here" or token.startswith("your_")
 
 def clean_response(text: str) -> str:
     """
@@ -76,6 +82,12 @@ async def generate_ai_response(prompt: str) -> str:
     Returns:
         Generated text response (cleaned of JSON formatting)
     """
+    
+    # Use mock service if no valid API key
+    if is_mock_mode():
+        print("⚠️  Using mock AI service (GITHUB_TOKEN not configured)")
+        return await mock_generate_ai_response(prompt)
+    
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
